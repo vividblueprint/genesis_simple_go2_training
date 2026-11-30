@@ -1,15 +1,17 @@
 from math import sqrt
 
 import genesis as gs
+from train import get_cfgs
 
-gs.init(backend=gs.gpu, logging_level="info", seed=1, performance_mode=False)
+gs.init(backend=gs.gpu, logging_level="warning", seed=1, performance_mode=False)
 
 NUM_ENVS = 16
+SHOW_VIEWER = True
 ENV_SPACING = (1.5, 1.5)
 ENVS_PER_ROW = int(sqrt(NUM_ENVS))
 
 scene = gs.Scene(
-    show_viewer=True,
+    show_viewer=SHOW_VIEWER,
     sim_options=gs.options.SimOptions(dt=0.01),
     vis_options=gs.options.VisOptions(rendered_envs_idx=list(range(NUM_ENVS))),
     viewer_options=gs.options.ViewerOptions(

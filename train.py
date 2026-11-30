@@ -53,27 +53,25 @@ def get_train_cfg(exp_name):
 
 
 def get_cfgs():
+    # Insertion order is the policy's joint order: FR, FL, RR, RL.
+    joint_angles = {
+        "FR_hip_joint": 0.0,
+        "FR_thigh_joint": 0.8,
+        "FR_calf_joint": -1.5,
+        "FL_hip_joint": 0.0,
+        "FL_thigh_joint": 0.8,
+        "FL_calf_joint": -1.5,
+        "RR_hip_joint": 0.0,
+        "RR_thigh_joint": 1.0,
+        "RR_calf_joint": -1.5,
+        "RL_hip_joint": 0.0,
+        "RL_thigh_joint": 1.0,
+        "RL_calf_joint": -1.5,
+    }
     env_cfg = {
-        "num_actions": 12,
-        "default_joint_angles": {
-            "FL_hip_joint": 0.0,
-            "FR_hip_joint": 0.0,
-            "RL_hip_joint": 0.0,
-            "RR_hip_joint": 0.0,
-            "FL_thigh_joint": 0.8,
-            "FR_thigh_joint": 0.8,
-            "RL_thigh_joint": 1.0,
-            "RR_thigh_joint": 1.0,
-            "FL_calf_joint": -1.5,
-            "FR_calf_joint": -1.5,
-            "RL_calf_joint": -1.5,
-            "RR_calf_joint": -1.5,
-        },
-        "joint_names": [
-            f"{leg}_{joint}_joint"
-            for leg in ("FR", "FL", "RR", "RL")
-            for joint in ("hip", "thigh", "calf")
-        ],
+        "num_actions": len(joint_angles),
+        "default_joint_angles": joint_angles,
+        "joint_names": list(joint_angles),
         "kp": 20.0,
         "kd": 0.5,
         "termination_if_roll_greater_than": 10,
@@ -97,7 +95,6 @@ def get_cfgs():
     reward_cfg = {
         "tracking_sigma": 0.25,
         "base_height_target": 0.3,
-        "feet_height_target": 0.075,
         "reward_scales": {
             "tracking_lin_vel": 1.0,
             "tracking_ang_vel": 0.2,
@@ -123,7 +120,10 @@ def main():
     parser.add_argument("-b", "--num-envs", type=int, default=4, help="Number of parallel environments")
     parser.add_argument("--max-iterations", type=int, default=101, help="Number of learning iterations")
     parser.add_argument("--seed", type=int, default=1, help="Random seed")
-    parser.add_argument("--viz", type=bool, default=False, help="Visualization")
+    parser.add_argument(
+        "--viz", nargs="?", const="true", default="false", type=str.lower,
+        choices=("true", "false"), help="Open the viewer during training",
+    )
     args = parser.parse_args()
     if args.num_envs < 1:
         parser.error("--num-envs must be positive")
@@ -131,7 +131,7 @@ def main():
     env_cfg, obs_cfg, reward_cfg, command_cfg = get_cfgs()
     train_cfg = get_train_cfg(args.exp_name)
     gs.init(backend=gs.gpu, logging_level="warning", seed=args.seed, performance_mode=True)
-    env = Go2Env(args.num_envs, env_cfg, obs_cfg, reward_cfg, command_cfg, show_viewer=args.viz)
+    env = Go2Env(args.num_envs, env_cfg, obs_cfg, reward_cfg, command_cfg, show_viewer=args.viz == "true")
 
     run_dir = Path(f"logs/{args.exp_name}")
     log_dir = run_dir
@@ -153,6 +153,7 @@ def main():
         json.dump(configs, file, indent=2)
         file.write("\n")
 
+    print(f"Saving checkpoints and logs to {log_dir}")
     runner = OnPolicyRunner(env, train_cfg, str(log_dir), device=env.device)
     runner.learn(num_learning_iterations=args.max_iterations, init_at_random_ep_len=True)
 

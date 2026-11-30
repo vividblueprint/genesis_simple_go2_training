@@ -10,7 +10,7 @@ from go2_env import Go2Env
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Play a saved Go2 policy in the Genesis viewer.")
+    parser = argparse.ArgumentParser(description="Play a saved Go2 walking policy in the Genesis viewer.")
     parser.add_argument("checkpoint", type=Path, help="Path to a training checkpoint, such as model_1000.pt")
     parser.add_argument("--num-envs", type=int, default=1, help="Number of Go2s to display")
     args = parser.parse_args()
@@ -25,15 +25,19 @@ def main():
     with config_path.open(encoding="utf-8") as file:
         configs = json.load(file)
     env_cfg = configs["env_cfg"]
-    obs_cfg = configs["obs_cfg"]
-    reward_cfg = configs["reward_cfg"]
-    command_cfg = configs["command_cfg"]
-    train_cfg = configs["train_cfg"]
-    reward_cfg["reward_scales"] = {}
+    if env_cfg.get("task", "walking") != "walking":
+        parser.error("Playback expects a Go2 walking checkpoint")
 
     gs.init(backend=gs.gpu, logging_level="warning")
-    env = Go2Env(args.num_envs, env_cfg, obs_cfg, reward_cfg, command_cfg, show_viewer=True)
-    runner = OnPolicyRunner(env, train_cfg, device=env.device)
+    env = Go2Env(
+        args.num_envs,
+        env_cfg,
+        configs["obs_cfg"],
+        {"reward_scales": {}},
+        configs["command_cfg"],
+        show_viewer=True,
+    )
+    runner = OnPolicyRunner(env, configs["train_cfg"], device=env.device)
     runner.load(str(args.checkpoint), load_cfg={"actor": True}, map_location=env.device)
     policy = runner.get_inference_policy(device=env.device)
     observations = env.get_observations()
